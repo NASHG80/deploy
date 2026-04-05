@@ -1,0 +1,104 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,900;1,700;1,900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', sans-serif;
+  --color-primary: #EB0003;
+  --color-surface: #0f0f0f;
+  --color-surface-high: #1a1a1a;
+  --color-surface-highest: #222222;
+}
+
+html, body, #root {
+  height: 100%;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #0f0f0f; }
+::-webkit-scrollbar-thumb { background: #44403c; border-radius: 2px; }
+
+/* ─── Accessibility: Text Size ─────────────────────────────────── */
+/* --font-size is set dynamically by AccessibilityDropdown via
+   document.documentElement.style.setProperty('--font-size', px + 'px')  */
+:root {
+  --font-size: 16px;
+}
+html {
+  font-size: var(--font-size);   /* drives rem units across the app */
+}
+
+/* Slider thumb styling — cross-browser */
+input[type="range"].a11y-slider {
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    #EB0003 0%,
+    #EB0003 var(--slider-pct, 50%),
+    rgba(255,255,255,0.1) var(--slider-pct, 50%),
+    rgba(255,255,255,0.1) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].a11y-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid #EB0003;
+  box-shadow: 0 0 8px rgba(235,0,3,0.5);
+  cursor: grab;
+}
+input[type="range"].a11y-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid #EB0003;
+  box-shadow: 0 0 8px rgba(235,0,3,0.5);
+  cursor: grab;
+}
+
+
+/* ─── Accessibility: Reduce Motion ─────────────────────────────── */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration:        0.01ms !important;
+  animation-iteration-count: 1      !important;
+  transition-duration:       0.01ms !important;
+  scroll-behavior:           auto   !important;
+}
+
+/* ─── Accessibility: Color-blind mode global badge override ─────── */
+[data-colorblind="true"] .cb-primary   { color: #f5a623 !important; }
+[data-colorblind="true"] .cb-bg        { background-color: #f5a623 !important; }
+[data-colorblind="true"] .cb-border    { border-color: #f5a623 !important; }
+
+/* ─── Accessibility: Tunnel Vision ─────────────────────────────── */
+/* Injects a fixed vignette overlay via a pseudo-element on body.
+   The radial gradient darkens peripheral vision, focusing the eye
+   on the center of the screen. pointer-events:none keeps it non-blocking. */
+body[data-tunnel-vision="true"]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9997;           /* below modals (9999) but above everything else */
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 55% 48% at 50% 50%,
+    transparent            0%,
+    rgba(0, 0, 0, 0.0)    30%,
+    rgba(0, 0, 0, 0.55)   65%,
+    rgba(0, 0, 0, 0.88)   100%
+  );
+  transition: opacity 0.5s ease;
+  animation: none; /* respect reduce-motion override above */
+}
+

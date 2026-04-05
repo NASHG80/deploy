@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>FitNet App</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+:root{
+  --sky1:#6EC6F0;--sky2:#A8DCEF;--sky3:#D4EFF7;--horizon:#EAF6E8;
+  --gold:#F4A829;--gold2:#FFCC44;--gold3:#E08810;--gold-dark:#8B5E0A;
+  --coin:#FFD700;--diamond:#4DD0E1;
+  --wood1:#C4863A;--wood2:#A06428;--wood3:#7A4818;--wood4:#5C3410;
+  --wood-light:#E0A855;--wood-grain:#B07430;
+  --green1:#78C840;--green2:#5CB030;--green3:#3E8820;--green4:#2A6010;
+  --green-light:#98E050;--green-dark:#1E4808;
+  --dirt1:#C89050;--dirt2:#A87038;--dirt3:#886028;
+  --cream:#FFF8E1;--cream2:#F5E8C0;--cream3:#E8D490;
+  --red-roof:#C0392B;--red-dark:#922B21;
+  --white:#FFFFFF;
+  --shadow:rgba(30,60,10,0.35);
+  --ui-shadow:rgba(0,0,0,0.5);
+  --text-dark:#3A2008;--text-gold:#8B5E0A;--text-light:#FFF8E1;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#0f0f0f;font-family:'Fredoka One',cursive;}
+
+/* ═══ CANVAS ═══ */
+#three-canvas{position:fixed;inset:0;width:100%;height:100%;}
+
+/* ═══ SKY BACKGROUND ═══ */
+#sky-bg{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(180deg,
+    #0f0f0f 0%,#150000 18%,#200000 35%,
+    #2a0000 50%,#330000 62%,#3b0000 75%,
+    #4a0000 85%,#EB0003 100%);
+}
+
+/* ═══ CLOUDS ═══ */
+.cloud{position:fixed;pointer-events:none;z-index:1;}
+.cloud-body{
+  position:relative;
+  filter:drop-shadow(0 4px 8px rgba(100,160,200,0.3));
+}
+.cloud-puff{
+  position:absolute;background:white;border-radius:50%;
+  box-shadow:inset 0 -4px 8px rgba(160,200,230,0.4),inset 0 2px 4px rgba(255,255,255,0.8);
+}
+@keyframes cloud-drift{0%{transform:translateX(-120px)}100%{transform:translateX(110vw)}}
+@keyframes cloud-drift2{0%{transform:translateX(-200px)}100%{transform:translateX(110vw)}}
+
+/* ═══ HUD ROOT ═══ */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:100;}
+#hud *{pointer-events:auto;}
+
+/* ════════════════════════════════════
+   TOP-LEFT: LEVEL + XP + COINS
+════════════════════════════════════ */
+#top-left{
+  position:absolute;top:10px;left:10px;
+  display:flex;flex-direction:column;gap:0;
+}
+
+/* Level circle — green ring with number */
+.level-ring{
+  width:68px;height:68px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#ff4d4d,#EB0003 55%,#880000);
+  border:4px solid #222222;
+  box-shadow:
+    0 0 0 2px #EB0003,
+    0 5px 0 #1a1a1a,
+    0 8px 16px rgba(0,0,0,0.6),
+    inset 0 3px 6px rgba(255,255,255,0.2),
+    inset 0 -3px 6px rgba(0,0,0,0.4);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;z-index:2;
+  transition:filter 0.15s;
+}
+.level-ring:hover{filter:brightness(1.1);}
+.level-ring:active{transform:translateY(2px);}
+.level-num{
+  font-size:26px;line-height:1;color:#fff;
+  text-shadow:0 2px 0 #222,0 3px 6px rgba(0,0,0,0.5);
+}
+.level-word{
+  font-size:8px;color:rgba(255,255,255,0.9);letter-spacing:1px;
+  text-shadow:0 1px 0 #222;
+}
+
+/* XP bar attached below level ring */
+.xp-container{
+  width:68px;
+  background:#1a1a1a;
+  border:2px solid #EB0003;
+  border-top:none;
+  border-radius:0 0 8px 8px;
+  padding:3px 4px 4px;
+  margin-top:-4px;
+  box-shadow:0 4px 8px rgba(0,0,0,0.6);
+}
+.xp-label{font-size:7px;color:#ff4d4d;text-align:center;letter-spacing:.5px;margin-bottom:2px;}
+.xp-bar-track{
+  height:7px;background:#0f0f0f;border-radius:4px;
+  border:1px solid #333;overflow:hidden;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,0.5);
+}
+.xp-bar-fill{
+  height:100%;border-radius:4px;
+  background:linear-gradient(90deg,#ff4d4d,#EB0003,#ff4d4d);
+  background-size:200% 100%;
+  animation:xp-shimmer 2s linear infinite;
+  box-shadow:0 0 6px rgba(235,0,3,0.8);
+  transition:width 0.8s cubic-bezier(.4,0,.2,1);
+}
+@keyframes xp-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.xp-text{font-size:7px;color:#ff4d4d;text-align:center;margin-top:2px;}
+
+/* ════════════════════════════════════
+   CURRENCY BAR (below level)
+════════════════════════════════════ */
+.currency-bar{
+  margin-top:8px;display:flex;flex-direction:column;gap:5px;
+}
+.currency-pill{
+  display:flex;align-items:center;
+  background:linear-gradient(180deg,#222 0%,#111 100%);
+  border:2.5px solid #EB0003;
+  border-radius:24px;
+  padding:3px 10px 3px 3px;
+  box-shadow:
+    0 4px 0 #0f0f0f,
+    0 6px 12px rgba(0,0,0,0.5),
+    inset 0 1px 0 rgba(235,0,3,0.25);
+  cursor:pointer;gap:6px;min-width:130px;
+  transition:filter 0.1s;
+}
+.currency-pill:hover{filter:brightness(1.12);}
+.currency-pill:active{transform:translateY(2px);box-shadow:0 2px 0 #0f0f0f;}
+.curr-icon-wrap{
+  width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  box-shadow:0 2px 4px rgba(0,0,0,0.4);
+}
+.curr-icon-coin{
+  background:radial-gradient(circle at 35% 30%,#FFE566,#FFB800,#C87800);
+  border:2.5px solid #9A6000;
+}
+.curr-icon-diamond{
+  background:radial-gradient(circle at 35% 30%,#80EFFF,#00BCD4,#007A8A);
+  border:2.5px solid #005F6E;
+}
+.curr-icon-wrap svg{width:18px;height:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));}
+.curr-value{
+  flex:1;font-size:17px;color:#fff;
+  text-shadow:0 1px 0 #000,0 2px 4px rgba(0,0,0,0.6);
+  text-align:right;
+}
+.curr-plus{
+  width:24px;height:24px;border-radius:50%;flex-shrink:0;
+  background:linear-gradient(180deg,#EB0003,#880000);
+  border:2px solid #222;
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:18px;line-height:1;
+  box-shadow:0 2px 0 #111;
+  font-family:'Nunito',sans-serif;font-weight:800;
+}
+
+/* ════════════════════════════════════
+   TOP-RIGHT ICON BUTTONS
+════════════════════════════════════ */
+#top-right{
+  position:absolute;top:10px;right:10px;
+  display:flex;flex-direction:column;gap:7px;align-items:flex-end;
+}
+.icon-btn-round{
+  width:52px;height:52px;border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;
+  background:linear-gradient(180deg,#333 0%,#222 45%,#111 100%);
+  border:3px solid #EB0003;
+  box-shadow:
+    0 5px 0 #0f0f0f,
+    0 7px 14px rgba(0,0,0,0.45),
+    inset 0 2px 0 rgba(255,255,255,0.1),
+    inset 0 -2px 4px rgba(0,0,0,0.4);
+  transition:filter 0.1s;
+}
+.icon-btn-round:hover{filter:brightness(1.1);}
+.icon-btn-round:active{transform:translateY(3px);box-shadow:0 2px 0 #0f0f0f,0 4px 8px rgba(0,0,0,0.6);}
+.icon-btn-round .icon{font-size:22px;line-height:1;}
+.icon-btn-round .ilabel{font-size:8px;color:rgba(255,255,255,0.9);text-shadow:0 1px 0 #000;margin-top:1px;}
+.notif-badge{
+  position:absolute;top:-6px;right:-6px;
+  width:22px;height:22px;border-radius:50%;
+  background:linear-gradient(180deg,#FF5252,#C62828);
+  border:2.5px solid #fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#fff;
+  box-shadow:0 2px 4px rgba(0,0,0,0.4);
+  animation:badge-pop 1.5s ease-in-out infinite;
+}
+@keyframes badge-pop{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+
+/* ════════════════════════════════════
+   BOTTOM WOODEN TOOLBAR — exact Hay Day
+════════════════════════════════════ */
+#bottom-bar{
+  position:absolute;bottom:0;left:0;right:0;
+  padding:0 0 6px;
+}
+
+/* The wooden plank */
+.wood-panel{
+  margin:0 6px;
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,
+      transparent 1px,transparent 28px),
+    linear-gradient(180deg,
+      #333 0%,#222 18%,#1A1A1A 45%,
+      #111 70%,#0A0A0A 88%,#050505 100%);
+  border-top:3px solid #EB0003;
+  border-left:3px solid #EB0003;
+  border-right:3px solid #EB0003;
+  border-radius:18px 18px 0 0;
+  padding:10px 12px 14px;
+  box-shadow:
+    0 -3px 0 rgba(235,0,3,0.25) inset,
+    0 -6px 20px rgba(0,0,0,0.8),
+    0 -2px 0 #111;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  position:relative;
+}
+/* Highlight strip at top of plank */
+.wood-panel::before{
+  content:'';position:absolute;top:0;left:16px;right:16px;height:3px;
+  background:linear-gradient(90deg,transparent,rgba(235,0,3,0.5),rgba(255,80,80,0.7),rgba(235,0,3,0.5),transparent);
+  border-radius:0 0 2px 2px;
+}
+/* Nail decorations */
+.wood-panel::after{
+  content:'';position:absolute;top:8px;left:18px;right:18px;height:6px;
+  background:
+    radial-gradient(circle 4px at 0% 50%,#EB0003 40%,transparent 41%),
+    radial-gradient(circle 4px at 100% 50%,#EB0003 40%,transparent 41%);
+}
+
+/* Individual toolbar button */
+.tb-btn{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  cursor:pointer;flex:1;position:relative;
+}
+.tb-btn-face{
+  width:60px;height:60px;border-radius:16px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;
+  transition:transform 0.1s,box-shadow 0.1s;
+}
+/* Gold button style (mapped to dark red metallic) */
+.tb-btn-face.gold{
+  background:linear-gradient(180deg,#880000 0%,#660000 30%,#440000 60%,#220000 100%);
+  border:3px solid #EB0003;
+  box-shadow:
+    0 6px 0 #111,
+    0 8px 16px rgba(0,0,0,0.6),
+    inset 0 3px 0 rgba(255,50,50,0.4),
+    inset 0 -2px 4px rgba(0,0,0,0.4);
+}
+/* Green button style (mapped to bright neon red) */
+.tb-btn-face.green{
+  background:linear-gradient(180deg,#ff4444 0%,#EB0003 30%,#cc0000 60%,#990000 100%);
+  border:3px solid #ffaaaa;
+  box-shadow:
+    0 6px 0 #330000,
+    0 8px 16px rgba(0,0,0,0.4),
+    inset 0 3px 0 rgba(255,180,180,0.5),
+    inset 0 -2px 4px rgba(0,0,0,0.25);
+}
+/* Red button style */
+.tb-btn-face.red{
+  background:linear-gradient(180deg,#FF6666 0%,#E03030 30%,#B82020 60%,#901010 100%);
+  border:3px solid #7A0808;
+  box-shadow:
+    0 6px 0 #500404,
+    0 8px 16px rgba(0,0,0,0.4),
+    inset 0 3px 0 rgba(255,180,180,0.5),
+    inset 0 -2px 4px rgba(0,0,0,0.25);
+}
+.tb-btn:active .tb-btn-face{
+  transform:translateY(4px);
+}
+.tb-btn:active .tb-btn-face.gold{box-shadow:0 2px 0 #111,0 3px 6px rgba(0,0,0,0.5);}
+.tb-btn:active .tb-btn-face.green{box-shadow:0 2px 0 #330000,0 3px 6px rgba(0,0,0,0.3);}
+.tb-btn:active .tb-btn-face.red{box-shadow:0 2px 0 #500404,0 3px 6px rgba(0,0,0,0.3);}
+.tb-icon{font-size:28px;line-height:1;}
+.tb-label{
+  font-size:10px;color:#FFF0CC;
+  text-shadow:0 1px 2px rgba(0,0,0,0.8);letter-spacing:.3px;
+}
+/* Toolbar divider */
+.tb-divider{
+  width:2px;height:56px;flex-shrink:0;
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,0.4),rgba(0,0,0,0.4),transparent);
+  border-radius:2px;
+}
+
+
+
+
+
+
+
+/* ════════════════════════════════════
+   TOAST NOTIFICATIONS
+════════════════════════════════════ */
+#toast-stack{
+  position:absolute;top:80px;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;gap:6px;align-items:center;
+  pointer-events:none;z-index:200;
+}
+.toast{
+  background:linear-gradient(180deg,#FFF0A0 0%,#F5C040 100%);
+  border:3px solid #A06828;border-radius:16px;
+  padding:8px 20px;color:#3A2008;font-size:14px;
+  box-shadow:0 4px 0 #7A4818,0 6px 16px rgba(0,0,0,0.4);
+  white-space:nowrap;
+  animation:toast-in 0.35s cubic-bezier(.17,.67,.35,1.4) both,
+            toast-out 0.3s ease-in 2s forwards;
+}
+@keyframes toast-in{from{opacity:0;transform:translateY(-20px) scale(0.85)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes toast-out{from{opacity:1}to{opacity:0;transform:translateY(-10px)}}
+
+/* ════════════════════════════════════
+   COIN PARTICLE BURST
+════════════════════════════════════ */
+.coin-burst{
+  position:fixed;pointer-events:none;font-size:22px;z-index:300;
+  animation:coin-burst-fly var(--dur,1s) ease-out forwards;
+}
+@keyframes coin-burst-fly{
+  0%{opacity:1;transform:translate(0,0) scale(1) rotate(0deg);}
+  70%{opacity:1;}
+  100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0.4) rotate(var(--rot));}
+}
+
+/* ════════════════════════════════════
+   POPUP MODALS
+════════════════════════════════════ */
+.modal-overlay{
+  position:fixed;inset:0;z-index:400;
+  background:rgba(0,0,0,0.6);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity 0.2s;
+}
+.modal-overlay.open{opacity:1;pointer-events:auto;}
+.modal-box{
+  background:linear-gradient(180deg,#FFF8E6 0%,#F0E0A0 100%);
+  border:4px solid #A06428;border-radius:24px;
+  padding:24px;max-width:340px;width:90%;
+  box-shadow:0 8px 0 #7A4818,0 12px 30px rgba(0,0,0,0.5);
+  animation:modal-pop 0.4s cubic-bezier(.17,.67,.25,1.4) both;
+  position:relative;text-align:center;
+}
+@keyframes modal-pop{from{transform:scale(0.6);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-title{font-size:22px;color:#3A2008;margin-bottom:8px;}
+.modal-close{
+  position:absolute;top:-14px;right:-14px;
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(180deg,#FF6060,#C82020);
+  border:3px solid #800808;color:#fff;font-size:18px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;box-shadow:0 3px 0 #600404;
+  font-family:'Nunito',sans-serif;font-weight:800;
+}
+.modal-close:active{transform:translateY(2px);}
+
+/* LEVEL UP modal */
+.lvlup-star{font-size:64px;animation:star-bounce 0.8s ease-in-out infinite alternate;}
+@keyframes star-bounce{from{transform:scale(1) rotate(-8deg)}to{transform:scale(1.15) rotate(8deg)}}
+.lvlup-number{
+  font-size:80px;color:#E08810;line-height:1;
+  text-shadow:0 4px 0 #8B5E0A,0 0 30px rgba(240,180,0,0.6);
+}
+.lvlup-rewards{display:flex;gap:12px;justify-content:center;margin:16px 0 20px;}
+.reward-chip{
+  background:rgba(255,255,255,0.7);border:2.5px solid #C4863A;
+  border-radius:14px;padding:10px 14px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  box-shadow:0 3px 0 #A06428;
+}
+.reward-chip .icon{font-size:26px;}
+.reward-chip .val{font-size:13px;color:#3A2008;}
+
+/* BUILD modal grid */
+.build-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;}
+.build-item{
+  background:rgba(255,255,255,0.6);border:2.5px solid #C4863A;
+  border-radius:12px;padding:10px 6px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  transition:filter 0.1s;box-shadow:0 3px 0 #A06428;
+}
+.build-item:hover{filter:brightness(1.08);}
+.build-item:active{transform:translateY(2px);}
+.build-item .bicon{font-size:28px;}
+.build-item .bname{font-size:10px;color:#3A2008;text-align:center;}
+.build-item .bcost{font-size:9px;color:#8B5E0A;font-family:'Nunito',sans-serif;}
+
+
+
+/* ════════════════════════════════════
+   FLOATING LABELS (building names)
+════════════════════════════════════ */
+.float-label{
+  position:fixed;pointer-events:none;z-index:50;
+  background:rgba(30,15,0,0.85);border:2px solid #C4863A;border-radius:10px;
+  padding:4px 10px;color:#FFD96A;font-size:12px;
+  box-shadow:0 3px 8px rgba(0,0,0,0.5);
+  transform:translate(-50%,-100%);
+  opacity:0;transition:opacity 0.2s;
+  white-space:nowrap;
+}
+.float-label.visible{opacity:1;}
+
+/* ════════════════════════════════════
+   LOADING SCREEN
+════════════════════════════════════ */
+#loading{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(180deg,#0f0f0f,#1a1a1a,#222222,#440000);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  transition:opacity 0.8s;
+}
+.loading-logo{font-size:48px;color:#EB0003;text-shadow:0 4px 0 #7a0000,0 6px 12px rgba(0,0,0,0.3);letter-spacing:2px;}
+.loading-sub{font-size:16px;color:#ff4444;font-family:'Nunito',sans-serif;}
+.loading-bar-track{
+  width:260px;height:18px;background:#1a1a1a;border-radius:10px;
+  border:3px solid #EB0003;overflow:hidden;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,0.5);
+}
+.loading-bar-fill{
+  height:100%;background:linear-gradient(90deg,#ff4444,#EB0003);
+  border-radius:8px;animation:load-fill 2.2s ease-out forwards;
+  box-shadow:0 0 8px rgba(235,0,3,0.8);
+}
+@keyframes load-fill{0%{width:0%}60%{width:75%}100%{width:100%}}
+.loading-tip{font-size:12px;color:#ff4444;font-family:'Nunito',sans-serif;max-width:280px;text-align:center;}
+
+/* ════════════════════════════════════
+   INTERACTION RING (click indicator)
+════════════════════════════════════ */
+.click-ring{
+  position:fixed;pointer-events:none;z-index:200;
+  width:60px;height:60px;border-radius:50%;
+  border:3px solid rgba(255,210,0,0.9);
+  transform:translate(-50%,-50%) scale(0);
+  animation:ring-expand 0.6s ease-out forwards;
+}
+@keyframes ring-expand{
+  0%{transform:translate(-50%,-50%) scale(0.2);opacity:1;}
+  100%{transform:translate(-50%,-50%) scale(1.8);opacity:0;}
+}
+
+/* Bounce animation for ready buildings */
+@keyframes ready-glow{
+  0%,100%{filter:drop-shadow(0 0 6px rgba(255,220,0,0.5));}
+  50%{filter:drop-shadow(0 0 18px rgba(255,220,0,1));}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="loading-logo">🔥 FitNet</div>
+  <div class="loading-sub">Loading your progress...</div>
+  <div class="loading-bar-track"><div class="loading-bar-fill"></div></div>
+  <div class="loading-tip">💡 Tip: Keep a daily streak to maximize benefits!</div>
+</div>
+
+<!-- SKY + CLOUDS -->
+<div id="sky-bg"></div>
+<div id="cloud-layer"></div>
+
+<!-- THREE.JS CANVAS -->
+<canvas id="three-canvas"></canvas>
+
+<!-- FLOATING LABEL -->
+<div class="float-label" id="float-label"></div>
+
+<!-- HUD -->
+<div id="hud">
+
+  <!-- TOP LEFT -->
+  <div id="top-left">
+    <div class="level-ring" onclick="openLevelUp()">
+      <div class="level-num" id="level-num">28</div>
+      <div class="level-word">LEVEL</div>
+    </div>
+    <div class="xp-container">
+      <div class="xp-label">EXPERIENCE</div>
+      <div class="xp-bar-track">
+        <div class="xp-bar-fill" id="xp-fill" style="width:62%"></div>
+      </div>
+      <div class="xp-text" id="xp-text">3720 / 6000</div>
+    </div>
+    <div class="currency-bar" style="margin-top:10px;">
+      <div class="currency-pill" onclick="addCoins(1000)">
+        <div class="curr-icon-wrap curr-icon-coin">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" fill="#FFD700" stroke="#C87800" stroke-width="1.5"/>
+            <circle cx="12" cy="12" r="7" fill="#FFB800" stroke="#C87800" stroke-width="1"/>
+            <text x="12" y="16" text-anchor="middle" font-size="9" fill="#8B5E00" font-family="serif" font-weight="bold">$</text>
+          </svg>
+        </div>
+        <span class="curr-value" id="coins-disp">82,450</span>
+        <div class="curr-plus">+</div>
+      </div>
+      <div class="currency-pill" onclick="addDiamonds(10)">
+        <div class="curr-icon-wrap curr-icon-diamond">
+          <svg viewBox="0 0 24 24" fill="none">
+            <polygon points="12,3 20,9 12,21 4,9" fill="#4DD0E1" stroke="#007A8A" stroke-width="1.5"/>
+            <polygon points="12,3 20,9 12,13" fill="#80EFFF" opacity="0.6"/>
+          </svg>
+        </div>
+        <span class="curr-value" id="diamonds-disp">248</span>
+        <div class="curr-plus">+</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP RIGHT -->
+  <div id="top-right">
+    <div class="icon-btn-round" onclick="window.location.href='/map'">
+      <span class="icon">🗺️</span>
+      <span class="ilabel">Map</span>
+    </div>
+    <div class="icon-btn-round" onclick="openSettings()">
+      <span class="icon">⚙️</span>
+      <span class="ilabel">Settings</span>
+    </div>
+  </div>
+
+
+  <!-- BOTTOM TOOLBAR -->
+  <div id="bottom-bar">
+    <div class="wood-panel">
+      <div class="tb-btn" onclick="openBuild()">
+        <div class="tb-btn-face gold">
+          <span class="tb-icon">🏗</span>
+        </div>
+        <span class="tb-label">Build</span>
+      </div>
+      <div class="tb-divider"></div>
+      <div class="tb-btn" onclick="harvestAll()">
+        <div class="tb-btn-face green">
+          <span class="tb-icon">✅</span>
+        </div>
+        <span class="tb-label">Harvest</span>
+      </div>
+      <div class="tb-divider"></div>
+      <div class="tb-btn" onclick="showToast('🛒 Roadside Shop: 8 items listed')">
+        <div class="tb-btn-face gold">
+          <span class="tb-icon">🛒</span>
+        </div>
+        <span class="tb-label">Shop</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toast-stack"></div>
+</div>
+
+<!-- MODALS -->
+<!-- LEVEL UP -->
+<div class="modal-overlay" id="modal-levelup">
+  <div class="modal-box">
+    <div class="modal-close" onclick="closeModal('modal-levelup')">✕</div>
+    <div class="lvlup-star">⭐</div>
+    <div class="modal-title">Level Up!</div>
+    <div class="lvlup-number" id="lvlup-num">29</div>
+    <div class="lvlup-rewards">
+      <div class="reward-chip"><div class="icon">🪙</div><div class="val">+3,000</div></div>
+      <div class="reward-chip"><div class="icon">💎</div><div class="val">+5</div></div>
+      <div class="reward-chip"><div class="icon">🏗</div><div class="val">Bakery!</div></div>
+    </div>
+    <button class="action-btn send" style="max-width:200px;margin:0 auto;display:block;padding:10px;" onclick="claimLevelUp()">Claim Rewards! 🎉</button>
+  </div>
+</div>
+
+<!-- BUILD MENU -->
+<div class="modal-overlay" id="modal-build">
+  <div class="modal-box" style="max-width:380px;">
+    <div class="modal-close" onclick="closeModal('modal-build')">✕</div>
+    <div class="modal-title">Build Menu 🏗</div>
+    <div class="build-grid">
+      <div class="build-item" onclick="buildItem('Bakery','🍞',800)"><div class="bicon">🍞</div><div class="bname">Bakery</div><div class="bcost">🪙 800</div></div>
+      <div class="build-item" onclick="buildItem('Sugar Mill','🍬',1200)"><div class="bicon">🍬</div><div class="bname">Sugar Mill</div><div class="bcost">🪙 1,200</div></div>
+      <div class="build-item" onclick="buildItem('Dairy','🥛',1500)"><div class="bicon">🥛</div><div class="bname">Dairy</div><div class="bcost">🪙 1,500</div></div>
+      <div class="build-item" onclick="buildItem('BBQ Grill','🍖',2000)"><div class="bicon">🍖</div><div class="bname">BBQ Grill</div><div class="bcost">🪙 2,000</div></div>
+      <div class="build-item" onclick="buildItem('Popcorn Pot','🍿',900)"><div class="bicon">🍿</div><div class="bname">Popcorn</div><div class="bcost">🪙 900</div></div>
+      <div class="build-item" onclick="buildItem('Loom','🧶',1800)"><div class="bicon">🧶</div><div class="bname">Loom</div><div class="bcost">🪙 1,800</div></div>
+      <div class="build-item" onclick="buildItem('Fish Shop','🐟',2500)"><div class="bicon">🐟</div><div class="bname">Fish Shop</div><div class="bcost">🪙 2,500</div></div>
+      <div class="build-item" onclick="buildItem('Honey Hive','🍯',1100)"><div class="bicon">🍯</div><div class="bname">Honey Hive</div><div class="bcost">🪙 1,100</div></div>
+      <div class="build-item" onclick="buildItem('Juice Press','🧃',1600)"><div class="bicon">🧃</div><div class="bname">Juice Press</div><div class="bcost">🪙 1,600</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ATTACK MODAL -->
+<div class="modal-overlay" id="modal-attack">
+  <div class="modal-box" style="display:flex; flex-direction:row; max-width:400px; padding:0; background:#1a1a1a; border:3px solid #EB0003; border-radius:16px;">
+    <!-- Girl Image -->
+    <div style="width:140px; background:#0f0f0f; border-right:2px solid #333; overflow:hidden; border-radius:12px 0 0 12px; display:flex; align-items:center; justify-content:center;">
+      <img src="./coc_villager_girl.png" alt="Villager" style="width:100%; height:100%; object-fit:cover; filter:drop-shadow(0 0 10px rgba(255,0,0,0.3));" />
+    </div>
+    <!-- Chat Bubble / Text -->
+    <div style="flex:1; padding:20px 15px; display:flex; flex-direction:column; justify-content:center; gap:12px;">
+      <div style="font-size:18px; color:#fff; text-shadow:0 2px 4px rgba(0,0,0,0.8); line-height:1.3; text-align:left;">
+        Chief, your <span style="color:#EB0003;">village</span> was attacked while you were gone!
+      </div>
+      <div style="font-size:12px; color:#ffaaaa; font-family:'Nunito',sans-serif; text-align:left;">
+        Check your logs to plan your revenge!
+      </div>
+      <button style="align-self:flex-end; margin-top:5px; background:#EB0003; border:2px solid #880000; color:white; padding:6px 14px; border-radius:8px; cursor:pointer; font-weight:bold; box-shadow:0 3px 0 #500404;" onclick="closeModal('modal-attack')">Okay</button>
+    </div>
+  </div>
+</div>
+
+<script id="main-script">
+// ════════════════════════════════════════════════════════════════
+//  HAY DAY FRONTEND CLONE — Three.js Scene
+//  Accurate dimetric camera, hand-crafted 3D buildings, full HUD
+// ════════════════════════════════════════════════════════════════
+
+// ─── GAME STATE ────────────────────────────────────────────────
+const G = {
+  coins: 82450, diamonds: 248,
+  level: 28, xp: 3720, xpMax: 6000,
+  readyBuildings: new Set(),
+  selectedBuilding: null,
+};
+
+// ─── THREE.JS SETUP ────────────────────────────────────────────
+const canvas = document.getElementById('three-canvas');
+const W = () => window.innerWidth, H = () => window.innerHeight;
+
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: true, alpha: true, powerPreference:'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W(), H());
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene = new THREE.Scene();
+scene.background = null; // CSS handles sky
+
+// ─── DIMETRIC CAMERA (exact Hay Day angle) ─────────────────────
+// Hay Day uses roughly: 45° azimuth, 30° elevation — dimetric projection
+const aspect = W()/H();
+const camSize = 14;
+const camera = new THREE.OrthographicCamera(
+  -camSize*aspect, camSize*aspect,
+  camSize, -camSize,
+  0.1, 200
+);
+
+// Position camera at Hay Day's classic dimetric angle
+// azimuth=45°, elevation=30° → standard dimetric
+camera.position.set(20, 20, 20);
+camera.lookAt(0, 0, 0);
+camera.zoom = 1;
+camera.updateProjectionMatrix();
+
+// ─── SCENE GROUPS ──────────────────────────────────────────────
+const terrainGroup = new THREE.Group();
+const buildingGroup = new THREE.Group();
+const propGroup     = new THREE.Group();
+const effectGroup   = new THREE.Group();
+scene.add(terrainGroup, buildingGroup, propGroup, effectGroup);
+
+// ─── LIGHTING (warm Hay Day sunlight) ──────────────────────────
+// Ambient — warm fill
+const ambientLight = new THREE.AmbientLight(0xFFF0D0, 0.55);
+scene.add(ambientLight);
+
+// Main sun — warm golden from upper-right
+const sunLight = new THREE.DirectionalLight(0xFFEEC8, 1.1);
+sunLight.position.set(12, 20, 8);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width  = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.near   = 0.5;
+sunLight.shadow.camera.far    = 80;
+sunLight.shadow.camera.left   = -25;
+sunLight.shadow.camera.right  =  25;
+sunLight.shadow.camera.top    =  25;
+sunLight.shadow.camera.bottom = -25;
+sunLight.shadow.bias = -0.001;
+scene.add(sunLight);
+
+// Fill light from opposite — soft blue sky bounce
+const fillLight = new THREE.DirectionalLight(0xC0E8FF, 0.25);
+fillLight.position.set(-8, 10, -6);
+scene.add(fillLight);
+
+// ─── MATERIALS LIBRARY ────────────────────────────────────────
+function mat(color, rough=0.8, metal=0.0, opts={}){
+  return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,...opts});
+}
+
+const M = {
+  // Terrain
+  grassBright:  mat(0x78C840, 0.9, 0.0),
+  grassMid:     mat(0x5CB030, 0.9, 0.0),
+  grassEdge:    mat(0x3E8820, 0.9, 0.0),
+  dirt:         mat(0xC89050, 0.95, 0.0),
+  dirtDark:     mat(0xA07038, 0.95, 0.0),
+  fieldDark:    mat(0x7A5028, 0.95, 0.0),
+  fieldLight:   mat(0x9A6838, 0.95, 0.0),
+  // Wood
+  woodLight:    mat(0xE0A855, 0.8, 0.05),
+  woodMid:      mat(0xC08038, 0.8, 0.05),
+  woodDark:     mat(0x8B5A18, 0.85, 0.05),
+  // Roofs / walls
+  redRoof:      mat(0xC0392B, 0.8, 0.0),
+  redRoofDark:  mat(0x922B21, 0.85, 0.0),
+  farmWall:     mat(0xF0D898, 0.85, 0.0),
+  farmWallDark: mat(0xD4B870, 0.85, 0.0),
+  barnRed:      mat(0xB03020, 0.8, 0.0),
+  barnRedDark:  mat(0x881A10, 0.85, 0.0),
+  // Silos / metal
+  siloCream:    mat(0xE8D888, 0.7, 0.1),
+  siloGray:     mat(0xC0B870, 0.65, 0.15),
+  metalDark:    mat(0x4A4A3A, 0.5, 0.4),
+  // Nature
+  leafGreen:    mat(0x68C038, 0.9, 0.0),
+  leafDark:     mat(0x409820, 0.9, 0.0),
+  trunkBrown:   mat(0x7A4818, 0.9, 0.0),
+  // Water
+  water:        mat(0x4AB4DC, 0.1, 0.2, {transparent:true,opacity:0.85}),
+  // Windows
+  window:       mat(0xB8E8FF, 0.1, 0.0, {emissive:new THREE.Color(0xFFE090),emissiveIntensity:0.3}),
+  // Fences
+  fenceWood:    mat(0xD4A060, 0.85, 0.0),
+  // Golden wheat
+  wheatGold:    mat(0xE8C040, 0.95, 0.0),
+  wheatGreen:   mat(0x90C840, 0.95, 0.0),
+  // Stone path
+  stone:        mat(0xC8B890, 0.95, 0.0),
+  stoneDark:    mat(0xA89870, 0.95, 0.0),
+};
+
+// ─── GEOMETRY HELPERS ─────────────────────────────────────────
+function box(w,h,d){ return new THREE.BoxGeometry(w,h,d); }
+function cyl(rt,rb,h,s=12){ return new THREE.CylinderGeometry(rt,rb,h,s); }
+function cone(r,h,s=12){ return new THREE.ConeGeometry(r,h,s); }
+function sphere(r,w=16,h=12){ return new THREE.SphereGeometry(r,w,h); }
+
+function mesh(geo, mat, x=0, y=0, z=0, rx=0, ry=0, rz=0){
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x,y,z);
+  m.rotation.set(rx,ry,rz);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+function group(...children){
+  const g = new THREE.Group();
+  children.forEach(c => g.add(c));
+  return g;
+}
+
+// ─── TERRAIN CONSTRUCTION ──────────────────────────────────────
+function buildTerrain(){
+  // Main ground plane — lush green
+  const ground = mesh(box(40,0.4,40), M.grassBright, 0,-0.2,0);
+  ground.receiveShadow = true;
+  ground.castShadow = false;
+  terrainGroup.add(ground);
+
+  // Ground edge — slightly darker for depth
+  const edge = mesh(box(42,0.25,42), M.grassEdge, 0,-0.43,0);
+  edge.receiveShadow = true;
+  terrainGroup.add(edge);
+
+  // Grass texture variation patches
+  const patches = [
+    {x:-6,z:4,s:3.5},{x:7,z:-5,s:2.8},{x:-10,z:-8,s:4},{x:12,z:6,s:3},
+    {x:3,z:12,s:2.5},{x:-14,z:3,s:2.2},{x:5,z:-14,s:3.8},{x:-3,z:-12,s:2}
+  ];
+  patches.forEach(p=>{
+    const patch = mesh(box(p.s,0.02,p.s), M.grassMid, p.x, 0, p.z);
+    patch.receiveShadow = false;
+    terrainGroup.add(patch);
+  });
+
+  // ── Stone / dirt paths ──
+  buildPaths();
+
+  // ── Crop fields ──
+  buildCropFields();
+
+  // ── Pond / lake ──
+  buildPond();
+
+  // ── Farm border fences ──
+  buildBorderFences();
+}
+
+function buildPaths(){
+  // Horizontal main path
+  const hPath = mesh(box(30,0.06,1.4), M.dirtDark, 0, 0.01, -1);
+  hPath.receiveShadow = true;
+  terrainGroup.add(hPath);
+
+  // Vertical main path
+  const vPath = mesh(box(1.4,0.06,28), M.dirtDark, 3, 0.01, 0);
+  vPath.receiveShadow = true;
+  terrainGroup.add(vPath);
+
+  // Stone stepping tiles along paths
+  for(let i=-14;i<=14;i+=2.2){
+    const stone = mesh(box(1.6,0.08,1.1), M.stone, i, 0.02, -1);
+    stone.receiveShadow=true;
+    terrainGroup.add(stone);
+  }
+  for(let i=-12;i<=12;i+=2.2){
+    const stone = mesh(box(1.1,0.08,1.6), M.stone, 3, 0.02, i);
+    stone.receiveShadow=true;
+    terrainGroup.add(stone);
+  }
+}
+
+function buildCropFields(){
+  // 3×3 wheat plots (left area)
+  const fieldPositions = [
+    {x:-9,z:-8,type:'wheat',ready:true},
+    {x:-6,z:-8,type:'wheat',ready:true},
+    {x:-9,z:-5,type:'corn',ready:false},
+    {x:-6,z:-5,type:'corn',ready:true},
+    {x:-9,z:-2,type:'empty',ready:false},
+    {x:-6,z:-2,type:'empty',ready:false},
+  ];
+  fieldPositions.forEach(fp=>{
+    buildCropField(fp.x, fp.z, fp.type, fp.ready);
+  });
+}
+
+function buildCropField(x,z,type,ready){
+  const g = new THREE.Group();
+  g.position.set(x,0,z);
+
+  // Tilled soil base
+  const soil = mesh(box(2.4,0.12,2.4), M.fieldDark, 0,0,0);
+  soil.receiveShadow=true;
+  g.add(soil);
+
+  // Row furrows
+  for(let r=-1;r<=1;r++){
+    const row = mesh(box(2.2,0.06,0.3), M.fieldLight, 0,0.04,r*0.7);
+    g.add(row);
+  }
+
+  // Crops
+  if(type==='wheat'){
+    for(let cx=-1;cx<=1;cx++){
+      for(let cz=-1;cz<=1;cz++){
+        const stalk = mesh(cyl(0.04,0.04,ready?0.55:0.3,6), ready?M.wheatGold:M.wheatGreen, cx*0.6,ready?0.27:0.15,cz*0.6);
+        const head = mesh(cone(0.1,0.2,6), ready?M.wheatGold:M.wheatGreen, cx*0.6,ready?0.6:0.4,cz*0.6);
+        g.add(stalk,head);
+      }
+    }
+  } else if(type==='corn'){
+    for(let cx=-1;cx<=1;cx++){
+      for(let cz=-1;cz<=1;cz++){
+        const stalk = mesh(cyl(0.05,0.06,0.8,8), M.wheatGreen, cx*0.6,0.4,cz*0.6);
+        if(ready){
+          const cob = mesh(cyl(0.1,0.1,0.3,8), mat(0xF8C830,0.9), cx*0.6,0.75,cz*0.6);
+          g.add(cob);
+        }
+        g.add(stalk);
+      }
+    }
+  }
+
+  if(ready){
+    // Gold glow indicator
+    const glow = mesh(sphere(0.22,8,8), mat(0xFFD700,0.1,0,{emissive:new THREE.Color(0xFFAA00),emissiveIntensity:1.5,transparent:true,opacity:0}), 0,1.2,0);
+    g.add(glow);
+    g.userData.ready = true;
+    g.userData.glow = glow;
+  }
+
+  g.userData.type = 'cropField';
+  g.userData.fieldType = type;
+  buildingGroup.add(g);
+  if(ready) G.readyBuildings.add(g);
+  return g;
+}
+
+function buildPond(){
+  // Water body
+  const water = mesh(box(5.5,0.12,3.5), M.water, 9,0.04,6);
+  water.receiveShadow=false;
+  terrainGroup.add(water);
+
+  // Pond edge stones
+  const edgeVerts = [
+    {x:6.5,z:4.5},{x:8.5,z:4.5},{x:10.5,z:4.5},{x:12,z:5.2},
+    {x:12,z:6.5},{x:12,z:7.5},{x:11,z:8},{x:8.5,z:8},
+    {x:6.5,z:7.5},{x:6,z:6},{x:6,z:5}
+  ];
+  edgeVerts.forEach(v=>{
+    const s = mesh(box(0.7+Math.random()*0.4,0.18,0.7+Math.random()*0.4), M.stoneDark, v.x,0.04,v.z);
+    s.rotation.y = Math.random()*Math.PI;
+    terrainGroup.add(s);
+  });
+}
+
+function buildBorderFences(){
+  // Perimeter fence posts + rails
+  const fenceLen = 38;
+  const sides = [
+    {axis:'x',pos:-fenceLen/2,start:-fenceLen/2,end:fenceLen/2,dir:'z'},
+    {axis:'x',pos: fenceLen/2,start:-fenceLen/2,end:fenceLen/2,dir:'z'},
+  ];
+  // Posts along edges
+  for(let i=-19;i<=19;i+=2.5){
+    [[-19,i],[19,i],[i,-19],[i,19]].forEach(([px,pz])=>{
+      const post = mesh(box(0.18,0.9,0.18), M.fenceWood, px,0.35,pz);
+      const rail1= mesh(box(2.5,0.1,0.1), M.woodLight, px,0.6,pz);
+      const rail2= mesh(box(2.5,0.1,0.1), M.woodLight, px,0.3,pz);
+      terrainGroup.add(post,rail1,rail2);
+    });
+  }
+}
+
+// ─── BUILDINGS ────────────────────────────────────────────────
+const buildingMeta = []; // for raycasting
+
+function registerBuilding(g, name, icon, x, z, color=0xFFD700){
+  g.position.set(x,0,z);
+  g.userData = {name, icon, type:'building', x, z};
+  buildingGroup.add(g);
+  buildingMeta.push({mesh:g, name, icon});
+  return g;
+}
+
+// ── FARMHOUSE ──────────────────────────────────────
+function buildFarmhouse(x,z){
+  const g = new THREE.Group();
+
+  // Foundation
+  g.add(mesh(box(3.6,0.25,3.2), M.stoneDark, 0,0.12,0));
+
+  // Main walls (cream colored)
+  g.add(mesh(box(3.2,2.2,2.8), M.farmWall, 0,1.35,0));
+
+  // Front face darker (depth)
+  g.add(mesh(box(3.2,2.2,0.06), M.farmWallDark, 0,1.35,1.43));
+
+  // Side accent beams
+  [-1.5,1.5].forEach(sx=>{
+    g.add(mesh(box(0.18,2.2,2.8), M.woodMid, sx,1.35,0));
+  });
+
+  // Roof structure
+  // Left slope
+  const roofL = new THREE.Mesh(
+    new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-1.9,0,-1.55),new THREE.Vector3(1.9,0,-1.55),
+      new THREE.Vector3(0,1.4,0),
+      new THREE.Vector3(-1.9,0,1.55),new THREE.Vector3(1.9,0,1.55),
+    ]),
+    M.redRoof
+  );
+  // Use a proper pyramid shape
+  const roofGeo = new THREE.ConeGeometry(2.5,1.6,4,1);
+  const roof = mesh(roofGeo, M.redRoof, 0,3.4,0);
+  roof.rotation.y = Math.PI/4;
+  const roofInner = mesh(new THREE.ConeGeometry(2.3,1.5,4,1), M.redRoofDark, 0,3.4,0);
+  roofInner.rotation.y = Math.PI/4;
+  g.add(roofInner,roof);
+
+  // Roof ridge
+  g.add(mesh(box(3.0,0.18,0.18), M.woodDark, 0,4.15,0));
+
+  // Chimney
+  g.add(mesh(box(0.45,1.2,0.45), M.dirtDark, 0.8,4.2,-0.3));
+  g.add(mesh(box(0.55,0.1,0.55), M.stoneDark, 0.8,4.85,-0.3));
+
+  // Windows — front
+  g.add(mesh(box(0.7,0.7,0.1), M.window, -0.8,1.6,1.44));
+  g.add(mesh(box(0.7,0.7,0.1), M.window,  0.8,1.6,1.44));
+  // Window frames
+  [-0.8,0.8].forEach(wx=>{
+    g.add(mesh(box(0.85,0.85,0.06), M.woodMid, wx,1.6,1.46));
+  });
+
+  // Door
+  g.add(mesh(box(0.7,1.1,0.1), M.woodDark, 0,0.75,1.44));
+  g.add(mesh(box(0.82,1.2,0.06), M.woodMid, 0,0.8,1.46));
+
+  // Porch step
+  g.add(mesh(box(1.2,0.12,0.5), M.stone, 0,0.18,1.7));
+
+  // Flower boxes under windows
+  [-0.8,0.8].forEach(wx=>{
+    g.add(mesh(box(0.9,0.18,0.22), M.redRoof, wx,1.15,1.5));
+    g.add(mesh(box(0.7,0.12,0.18), mat(0x68C038,0.9), wx,1.32,1.5));
+  });
+
+  return registerBuilding(g,'Farmhouse','🏡',x,z);
+}
+
+// ── RED BARN ─────────────────────────────────────
+function buildBarn(x,z){
+  const g = new THREE.Group();
+
+  // Foundation
+  g.add(mesh(box(5.2,0.3,4.2), M.stoneDark, 0,0.15,0));
+
+  // Main structure
+  g.add(mesh(box(4.8,2.6,3.8), M.barnRed, 0,1.55,0));
+
+  // Gambrel (barn) roof shape
+  // Lower slopes
+  const slopeL = mesh(box(5.2,0.15,2.0), M.barnRed, 0,2.9,-1.0);
+  slopeL.rotation.z = Math.PI*0.13;
+  g.add(slopeL);
+  const slopeR = mesh(box(5.2,0.15,2.0), M.barnRed, 0,2.9,1.0);
+  slopeR.rotation.z = -Math.PI*0.13;
+  g.add(slopeR);
+
+  // Upper roof (ridge)
+  const ridgeGeo = new THREE.CylinderGeometry(0,2.5,1.2,4);
+  const ridgeMesh = mesh(ridgeGeo, M.barnRedDark, 0,3.7,0);
+  ridgeMesh.rotation.y = Math.PI/4;
+  g.add(ridgeMesh);
+
+  // Roof boards horizontal
+  g.add(mesh(box(5.4,0.14,3.9), M.barnRedDark, 0,2.82,0));
+  g.add(mesh(box(4.9,0.1,0.18), M.woodDark, 0,4.28,0));
+
+  // Large barn doors (front)
+  g.add(mesh(box(1.4,2.0,0.08), M.woodDark, -0.75,1.2,1.93));
+  g.add(mesh(box(1.4,2.0,0.08), M.woodDark,  0.75,1.2,1.93));
+  // Door X braces
+  const brace1 = mesh(box(1.8,0.1,0.06), M.woodLight, -0.75,1.2,1.95);
+  brace1.rotation.z = Math.PI*0.35;
+  const brace2 = mesh(box(1.8,0.1,0.06), M.woodLight, -0.75,1.2,1.95);
+  brace2.rotation.z = -Math.PI*0.35;
+  const brace3 = mesh(box(1.8,0.1,0.06), M.woodLight, 0.75,1.2,1.95);
+  brace3.rotation.z = Math.PI*0.35;
+  const brace4 = mesh(box(1.8,0.1,0.06), M.woodLight, 0.75,1.2,1.95);
+  brace4.rotation.z = -Math.PI*0.35;
+  g.add(brace1,brace2,brace3,brace4);
+
+  // Hay loft window (upper front)
+  g.add(mesh(box(1.1,0.8,0.1), M.window, 0,2.5,1.96));
+  g.add(mesh(box(1.2,0.9,0.06), M.woodMid, 0,2.5,1.98));
+
+  // Round windows (sides)
+  g.add(mesh(sphere(0.45,12,8), M.window, -2.41,2.2,0));
+  g.add(mesh(sphere(0.45,12,8), M.window,  2.41,2.2,0));
+
+  // Horizontal siding lines
+  for(let y=0.4;y<2.6;y+=0.4){
+    g.add(mesh(box(4.82,0.05,0.05), M.barnRedDark, 0,y,1.9));
+  }
+
+  return registerBuilding(g,'Barn','🏚',x,z);
+}
+
+// ── SILO PAIR ────────────────────────────────────
+function buildSilos(x,z){
+  const g = new THREE.Group();
+
+  function oneSilo(ox, oz){
+    const sg = new THREE.Group();
+    // Cylinder body
+    sg.add(mesh(cyl(0.7,0.7,3.5,16), M.siloCream, 0,1.75,0));
+    // Metal hoops
+    for(let y=0.5;y<3.5;y+=0.7){
+      sg.add(mesh(cyl(0.72,0.72,0.08,16), M.siloGray, 0,y,0));
+    }
+    // Conical roof
+    sg.add(mesh(cone(0.82,0.8,16), M.siloGray, 0,3.9,0));
+    // Top vent
+    sg.add(mesh(cyl(0.12,0.18,0.3,8), M.metalDark, 0,4.35,0));
+    sg.position.set(ox,0,oz);
+    return sg;
+  }
+
+  g.add(oneSilo(-0.85,0));
+  g.add(oneSilo( 0.85,0));
+
+  // Connecting platform
+  g.add(mesh(box(2.0,0.15,0.9), M.woodMid, 0,0.6,0));
+
+  return registerBuilding(g,'Silo','🌾',x,z);
+}
+
+// ── WINDMILL ─────────────────────────────────────
+function buildWindmill(x,z){
+  const g = new THREE.Group();
+
+  // Stone base tower
+  g.add(mesh(cyl(0.9,1.1,4.0,8), M.stoneDark, 0,2.0,0));
+  g.add(mesh(cyl(1.0,1.1,0.2,8), M.stone, 0,0.15,0)); // base ring
+
+  // Conical roof
+  g.add(mesh(cone(1.2,1.0,8), M.woodDark, 0,4.5,0));
+  g.add(mesh(cone(1.0,0.85,8), M.woodMid, 0,4.5,0));
+
+  // Door
+  g.add(mesh(box(0.55,0.9,0.12), M.woodDark, 0,0.55,1.05));
+  // Window
+  g.add(mesh(box(0.45,0.45,0.1), M.window, 0,2.2,1.0));
+
+  // Hub
+  const hub = mesh(cyl(0.2,0.2,0.4,8), M.metalDark, 0,4.5,1.15);
+  hub.rotation.x = Math.PI/2;
+  g.add(hub);
+
+  // Blades (4 sails) — stored for animation
+  const bladeGroup = new THREE.Group();
+  bladeGroup.position.set(0,4.5,1.2);
+  for(let i=0;i<4;i++){
+    const sail = new THREE.Group();
+    // Main sail panel
+    const panel = mesh(box(0.25,2.2,0.06), M.woodLight, 0,1.1,0);
+    // Cross strut
+    const strut = mesh(box(0.08,2.3,0.08), M.woodMid, 0,1.1,0);
+    // Cloth-like fill
+    const cloth = mesh(box(0.22,1.9,0.04), mat(0xFFF8E0,0.9), 0,1.1,0.03);
+    sail.add(panel,strut,cloth);
+    sail.rotation.z = (Math.PI/2)*i;
+    bladeGroup.add(sail);
+  }
+  g.add(bladeGroup);
+  g.userData.bladeGroup = bladeGroup;
+  g.userData.isWindmill = true;
+
+  return registerBuilding(g,'Windmill','💨',x,z);
+}
+
+// ── ANIMAL PEN (cows) ────────────────────────────
+function buildAnimalPen(x,z,type='cow'){
+  const g = new THREE.Group();
+
+  // Dirt floor
+  g.add(mesh(box(4.5,0.1,3.5), M.dirt, 0,0.04,0));
+
+  // Fence posts
+  const postPositions = [
+    [-2.2,-1.7],[-0.7,-1.7],[0.7,-1.7],[2.2,-1.7],
+    [-2.2, 1.7],[-0.7, 1.7],[0.7, 1.7],[2.2, 1.7],
+    [-2.2,-0.5],[-2.2,0.5],[2.2,-0.5],[2.2,0.5],
+  ];
+  postPositions.forEach(([px,pz])=>{
+    g.add(mesh(box(0.2,0.95,0.2), M.fenceWood, px,0.47,pz));
+  });
+  // Rails
+  // Front/back
+  [-1.7,1.7].forEach(rz=>{
+    g.add(mesh(box(4.6,0.1,0.1), M.woodLight, 0,0.65,rz));
+    g.add(mesh(box(4.6,0.1,0.1), M.woodLight, 0,0.32,rz));
+  });
+  // Sides
+  [-2.2,2.2].forEach(rx=>{
+    g.add(mesh(box(0.1,0.1,3.6), M.woodLight, rx,0.65,0));
+    g.add(mesh(box(0.1,0.1,3.6), M.woodLight, rx,0.32,0));
+  });
+
+  // Gate
+  g.add(mesh(box(1.3,0.8,0.1), M.woodMid, 0,0.5,1.72));
+
+  // Feed trough
+  g.add(mesh(box(1.5,0.3,0.4), M.woodDark, -0.8,0.2,1.3));
+  g.add(mesh(box(1.3,0.2,0.3), mat(0xFFE090,0.9), -0.8,0.32,1.3));
+
+  // Animal shapes (very simple cute cow)
+  function addCow(cx,cz,scale=1){
+    const cow = new THREE.Group();
+    // Body
+    cow.add(mesh(sphere(0.28,8,6), mat(0xF8F4EC,0.9), 0,0.28,0));
+    // Spots
+    cow.add(mesh(sphere(0.14,6,4), mat(0x3A2010,0.9), 0.15,0.35,-0.1));
+    // Head
+    cow.add(mesh(sphere(0.18,8,6), mat(0xF8F4EC,0.9), 0,0.28,0.38));
+    // Snout
+    cow.add(mesh(sphere(0.1,6,4), mat(0xF0C8A0,0.9), 0,0.24,0.54));
+    // Eyes
+    cow.add(mesh(sphere(0.04,4,4), mat(0x1A0A00,0.9), 0.08,0.32,0.52));
+    cow.add(mesh(sphere(0.04,4,4), mat(0x1A0A00,0.9),-0.08,0.32,0.52));
+    // Ears
+    cow.add(mesh(sphere(0.07,6,4), mat(0xF8F4EC,0.9), 0.18,0.4,0.3));
+    cow.add(mesh(sphere(0.07,6,4), mat(0xF8F4EC,0.9),-0.18,0.4,0.3));
+    // Legs
+    [{x:.16,z:.12},{x:-.16,z:.12},{x:.16,z:-.12},{x:-.16,z:-.12}].forEach(l=>{
+      cow.add(mesh(cyl(0.055,0.055,0.28,6), mat(0xF0EAE0,0.9), l.x,0.06,l.z));
+    });
+    // Horns
+    cow.add(mesh(cone(0.04,0.18,4), mat(0xD4A830,0.9), 0.1,0.42,0.25));
+    cow.add(mesh(cone(0.04,0.18,4), mat(0xD4A830,0.9),-0.1,0.42,0.25));
+    // Tail
+    const tail = mesh(cyl(0.03,0.02,0.35,4), mat(0xF8F4EC,0.9), 0,0.28,-0.4);
+    tail.rotation.x = -0.4;
+    cow.add(tail);
+
+    cow.scale.setScalar(scale);
+    cow.position.set(cx,0,cz);
+    cow.userData.isCow = true;
+    cow.userData.baseY = 0;
+    return cow;
+  }
+
+  const cow1 = addCow(-0.9, -0.3);
+  const cow2 = addCow( 0.8,  0.4, 0.9);
+  g.add(cow1,cow2);
+  g.userData.cows = [cow1,cow2];
+
+  return registerBuilding(g,'Cow Pen','🐄',x,z);
+}
+
+// ── CHICKEN COOP ─────────────────────────────────
+function buildChickenCoop(x,z){
+  const g = new THREE.Group();
+
+  // Main coop house
+  g.add(mesh(box(2.5,1.4,2.0), mat(0xD4A850,0.85), 0,0.7,0));
+  g.add(mesh(box(2.6,0.18,2.1), M.stoneDark, 0,0.05,0));
+  // Roof
+  const coopRoof = mesh(new THREE.ConeGeometry(1.65,0.9,4), M.redRoof, 0,1.85,0);
+  coopRoof.rotation.y = Math.PI/4;
+  g.add(coopRoof);
+  // Door
+  g.add(mesh(box(0.5,0.55,0.1), mat(0x9A6028,0.85), 0,0.37,1.01));
+  // Window
+  g.add(mesh(box(0.5,0.4,0.08), M.window, -0.7,0.9,1.01));
+  // Nest boxes on side
+  g.add(mesh(box(0.6,0.5,0.5), mat(0xC89040,0.85), -1.25,0.65,-0.3));
+
+  // Small run fence
+  const runPositions=[[-2,1],[-2,-1],[2,1],[2,-1],[-2,0],[2,0]];
+  runPositions.forEach(([rx,rz])=>{
+    g.add(mesh(box(0.12,0.7,0.12), M.fenceWood, rx,0.35,rz));
+  });
+  g.add(mesh(box(4.2,0.08,0.1), M.woodLight, 0,0.6,1));
+  g.add(mesh(box(4.2,0.08,0.1), M.woodLight, 0,0.3,1));
+  g.add(mesh(box(0.1,0.08,2.2), M.woodLight, -2,0.6,0));
+  g.add(mesh(box(0.1,0.08,2.2), M.woodLight,  2,0.6,0));
+
+  // Chickens — cute simple shapes
+  function addChicken(cx,cz){
+    const ch = new THREE.Group();
+    ch.add(mesh(sphere(0.14,6,4), mat(0xF8F0D0,0.9), 0,0.14,0)); // body
+    ch.add(mesh(sphere(0.1,6,4), mat(0xF8F0D0,0.9), 0,0.28,0.1)); // head
+    ch.add(mesh(cone(0.04,0.1,4), mat(0xFF9020,0.9), 0,0.28,0.22)); // beak
+    ch.add(mesh(cone(0.05,0.18,4), mat(0xFF4020,0.9), 0,0.42,0.1)); // comb
+    ch.position.set(cx,0,cz);
+    return ch;
+  }
+  [[-1.2,-0.5],[1.2,-0.5],[0,-0.8]].forEach(([cx,cz])=>g.add(addChicken(cx,cz)));
+
+  return registerBuilding(g,'Chicken Coop','🐔',x,z);
+}
+
+// ── APPLE TREE ───────────────────────────────────
+function buildAppleTree(x,z,scale=1){
+  const g = new THREE.Group();
+  const s = scale;
+
+  // Trunk
+  g.add(mesh(cyl(0.22*s,0.28*s,1.2*s,8), M.trunkBrown, 0,0.6*s,0));
+  // Main branches
+  g.add(mesh(cyl(0.1*s,0.08*s,0.9*s,6), M.trunkBrown, 0.3*s,1.3*s,0));
+  g.add(mesh(cyl(0.1*s,0.08*s,0.9*s,6), M.trunkBrown,-0.3*s,1.3*s,0));
+
+  // Foliage layers
+  g.add(mesh(sphere(1.1*s,10,8), M.leafGreen, 0,2.1*s,0));
+  g.add(mesh(sphere(0.85*s,10,8), M.leafDark, 0.35*s,2.5*s,0.2*s));
+  g.add(mesh(sphere(0.75*s,10,8), M.leafGreen,-0.3*s,2.4*s,-0.2*s));
+  g.add(mesh(sphere(0.6*s,10,8), M.leafDark, 0.1*s,2.8*s,0));
+
+  // Apples (bright red dots)
+  const appleMat = mat(0xE02020,0.7);
+  for(let i=0;i<8;i++){
+    const a = i/8*Math.PI*2;
+    const r = 0.7+Math.random()*0.4;
+    const ay = 1.8+Math.random()*0.8;
+    g.add(mesh(sphere(0.1,6,4), appleMat, Math.cos(a)*r*s, ay*s, Math.sin(a)*r*s));
+  }
+
+  return registerBuilding(g,'Apple Tree','🍎',x,z);
+}
+
+// ── WELL ─────────────────────────────────────────
+function buildWell(x,z){
+  const g = new THREE.Group();
+
+  // Base ring of stones
+  g.add(mesh(cyl(0.55,0.6,0.6,12), M.stoneDark, 0,0.3,0));
+  g.add(mesh(cyl(0.48,0.5,0.55,12), mat(0x4AB4DC,0.2,0,{transparent:true,opacity:0.7}), 0,0.3,0));
+
+  // Corner posts
+  [-0.45,0.45].forEach(px=>{
+    g.add(mesh(box(0.14,1.3,0.14), M.woodDark, px,0.85,0));
+  });
+
+  // Cross beam (roof)
+  g.add(mesh(box(1.3,0.14,0.5), M.woodMid, 0,1.55,0));
+
+  // Mini roof
+  const wellRoof = mesh(new THREE.ConeGeometry(0.85,0.55,4), M.redRoof, 0,1.9,0);
+  wellRoof.rotation.y = Math.PI/4;
+  g.add(wellRoof);
+
+  // Crank
+  g.add(mesh(cyl(0.04,0.04,0.6,6), M.metalDark, 0.55,1.52,0));
+  g.add(mesh(cyl(0.04,0.04,0.2,6), M.metalDark, 0.65,1.4,0));
+
+  // Rope (thin cylinder)
+  g.add(mesh(cyl(0.02,0.02,0.5,4), mat(0xD4A040,0.9), 0,1.25,0));
+
+  // Bucket
+  g.add(mesh(cyl(0.12,0.1,0.22,8), mat(0xD4A040,0.8), 0,0.96,0));
+
+  return registerBuilding(g,'Well','💧',x,z);
+}
+
+// ── PRODUCE STAND (Roadside Shop) ────────────────
+function buildShop(x,z){
+  const g = new THREE.Group();
+
+  // Main counter
+  g.add(mesh(box(3.0,0.6,1.5), M.woodLight, 0,0.3,0));
+  g.add(mesh(box(3.1,0.1,1.6), M.woodMid, 0,0.62,0));
+
+  // Back wall
+  g.add(mesh(box(3.0,1.8,0.18), mat(0xE8C870,0.85), 0,1.3,-0.67));
+  // Shelf
+  g.add(mesh(box(2.8,0.08,0.4), M.woodMid, 0,1.6,-0.55));
+
+  // Awning posts
+  [-1.4,1.4].forEach(px=>{
+    g.add(mesh(box(0.14,2.8,0.14), M.woodDark, px,1.4,-0.7));
+  });
+
+  // Awning
+  const awning = mesh(box(3.4,0.1,1.5), mat(0xE84040,0.8), 0,2.85,-0.0);
+  awning.rotation.x = -0.2;
+  g.add(awning);
+  // Awning stripes
+  for(let i=-1.5;i<=1.5;i+=0.5){
+    const stripe = mesh(box(0.18,0.1,1.55), mat(0xFFFFFF,0.8), i,2.86,0.0);
+    stripe.rotation.x = -0.2;
+    g.add(stripe);
+  }
+
+  // Sign
+  g.add(mesh(box(2.0,0.55,0.1), M.woodLight, 0,2.5,-0.72));
+  g.add(mesh(box(2.1,0.65,0.06), M.woodMid, 0,2.5,-0.74));
+
+  // Product display — jars/baskets
+  const products = [
+    {x:-1.0,mat:mat(0xE85020,0.6),s:0.12},
+    {x:-0.3,mat:mat(0xF8C020,0.6),s:0.14},
+    {x: 0.4,mat:mat(0x68C838,0.6),s:0.13},
+    {x: 1.1,mat:mat(0xE04080,0.6),s:0.12},
+  ];
+  products.forEach(p=>{
+    g.add(mesh(cyl(p.s,p.s*0.9,0.28,8), p.mat, p.x,0.82,0.1));
+    g.add(mesh(cyl(p.s*0.8,p.s,0.12,8), M.woodLight, p.x,0.97,0.1));
+  });
+
+  return registerBuilding(g,'Roadside Shop','🛒',x,z);
+}
+
+// ── DECORATIVE HAY BALES ─────────────────────────
+function buildHayBales(x,z){
+  const g = new THREE.Group();
+  const hayMat = mat(0xE8C840,0.9);
+  const hayDark = mat(0xC8A020,0.9);
+
+  // Round bale
+  g.add(mesh(cyl(0.6,0.6,0.85,12), hayMat, 0,0.42,0));
+  g.add(mesh(cyl(0.62,0.62,0.08,12), hayDark, 0,0.42,0));
+  // Hay straws around bale
+  for(let i=0;i<8;i++){
+    const a = i/8*Math.PI*2;
+    g.add(mesh(box(0.03,0.8,0.05), mat(0xF0D048,0.9), Math.cos(a)*0.62,0.4,Math.sin(a)*0.62));
+  }
+
+  // Stack of square bales behind
+  g.add(mesh(box(0.8,0.5,0.6), hayMat, 0.9,0.25,-0.4));
+  g.add(mesh(box(0.8,0.5,0.6), hayMat, 0.9,0.75,-0.4));
+  g.add(mesh(box(0.8,0.5,0.6), hayMat, 0.9,0.25,0.3));
+  // Bale twine
+  [[0.9,0.25,-0.4],[0.9,0.75,-0.4],[0.9,0.25,0.3]].forEach(([bx,by,bz])=>{
+    g.add(mesh(box(0.82,0.06,0.06), hayDark, bx,by,bz));
+    g.add(mesh(box(0.06,0.52,0.06), hayDark, bx,by,bz));
+  });
+
+  propGroup.add(g);
+  g.position.set(x,0,z);
+  return g;
+}
+
+// ─── BUILD THE WORLD ──────────────────────────────────────────
+buildTerrain();
+
+// Buildings placed at specific world positions
+buildFarmhouse(-6, 4);
+buildBarn(6, 4);
+buildSilos(0, 7);
+buildWindmill(12, -4);
+buildAnimalPen(-10, -4);
+buildChickenCoop(4, -8);
+buildAppleTree(-14, 6, 1.0);
+buildAppleTree(-12, -10, 0.85);
+buildAppleTree(14, 8, 1.1);
+buildWell(8, 0);
+buildShop(-2, -14);
+buildHayBales(-4, 8);
+buildHayBales(10, 10);
+
+// Extra trees around the border
+[
+  [-18,2],[-18,-6],[-18,10],[18,-2],[18,6],[18,-10],
+  [-4,16],[4,16],[12,16],[-12,16]
+].forEach(([tx,tz])=> buildAppleTree(tx,tz,0.75+Math.random()*0.4));
+
+
+
+// ─── CAMERA CONTROLS (pan + zoom) ─────────────────────────────
+const camState = {
+  isDragging: false,
+  startX: 0, startY: 0,
+  startCamX: 0, startCamZ: 0,
+  zoom: 1, targetZoom: 1,
+  panX: 0, panZ: 0,
+  targetPanX: 0, targetPanZ: 0,
+  velX: 0, velZ: 0,
+};
+
+// Pan limits
+const PAN_LIMIT = 12;
+
+canvas.addEventListener('mousedown', e=>{
+  if(e.target !== canvas) return;
+  camState.isDragging = true;
+  camState.startX = e.clientX;
+  camState.startY = e.clientY;
+  camState.startCamX = camState.targetPanX;
+  camState.startCamZ = camState.targetPanZ;
+  camState.velX = 0; camState.velZ = 0;
+  canvas.style.cursor='grabbing';
+});
+window.addEventListener('mousemove', e=>{
+  if(!camState.isDragging) return;
+  const dx = (e.clientX - camState.startX);
+  const dy = (e.clientY - camState.startY);
+  // In dimetric view, right=X-, up=Z-
+  const scale = 0.035 / camState.zoom;
+  const newX = camState.startCamX - dx*scale;
+  const newZ = camState.startCamZ - dy*scale*0.7;
+  camState.targetPanX = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, newX));
+  camState.targetPanZ = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, newZ));
+});
+window.addEventListener('mouseup', ()=>{
+  camState.isDragging = false;
+  canvas.style.cursor='grab';
+});
+
+// Zoom
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -0.08 : 0.08;
+  camState.targetZoom = Math.max(0.6, Math.min(2.5, camState.targetZoom + delta));
+},{passive:false});
+
+// Touch pan
+let lastTouchDist = 0;
+canvas.addEventListener('touchstart', e=>{
+  if(e.touches.length===1){
+    camState.isDragging = true;
+    camState.startX = e.touches[0].clientX;
+    camState.startY = e.touches[0].clientY;
+    camState.startCamX = camState.targetPanX;
+    camState.startCamZ = camState.targetPanZ;
+  } else if(e.touches.length===2){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    lastTouchDist = Math.sqrt(dx*dx+dy*dy);
+  }
+},{passive:true});
+canvas.addEventListener('touchmove', e=>{
+  if(e.touches.length===1 && camState.isDragging){
+    const dx = e.touches[0].clientX - camState.startX;
+    const dy = e.touches[0].clientY - camState.startY;
+    const scale = 0.035 / camState.zoom;
+    const newX = camState.startCamX - dx*scale;
+    const newZ = camState.startCamZ - dy*scale*0.7;
+    camState.targetPanX = Math.max(-PAN_LIMIT,Math.min(PAN_LIMIT,newX));
+    camState.targetPanZ = Math.max(-PAN_LIMIT,Math.min(PAN_LIMIT,newZ));
+  } else if(e.touches.length===2){
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    const delta = (dist - lastTouchDist)*0.004;
+    camState.targetZoom = Math.max(0.6,Math.min(2.5,camState.targetZoom+delta));
+    lastTouchDist = dist;
+  }
+},{passive:true});
+canvas.addEventListener('touchend',()=>{ camState.isDragging=false; },{passive:true});
+
+canvas.style.cursor='grab';
+
+// ─── RAYCASTING (click buildings) ─────────────────────────────
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const floatLabel = document.getElementById('float-label');
+
+canvas.addEventListener('click', e=>{
+  if(camState.isDragging) return;
+  mouse.x = (e.clientX/W())*2-1;
+  mouse.y = -(e.clientY/H())*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const allMeshes = [];
+  buildingGroup.traverse(c=>{ if(c.isMesh) allMeshes.push(c); });
+  const hits = raycaster.intersectObjects(allMeshes, false);
+  if(hits.length){
+    let obj = hits[0].object;
+    // Walk up to find registered group
+    while(obj.parent && !obj.userData.type){
+      obj = obj.parent;
+    }
+    if(obj.userData.name){
+      onBuildingClick(obj, e.clientX, e.clientY);
+    }
+  }
+  // Click ring effect
+  spawnClickRing(e.clientX, e.clientY);
+});
+
+function onBuildingClick(obj, cx, cy){
+  const name = obj.userData.name;
+  const icon = obj.userData.icon;
+
+  // Show float label
+  floatLabel.textContent = icon+' '+name;
+  floatLabel.style.left = cx+'px';
+  floatLabel.style.top  = (cy-20)+'px';
+  floatLabel.classList.add('visible');
+  setTimeout(()=>floatLabel.classList.remove('visible'),1800);
+
+  // Reactions per building
+  const responses = {
+    'Farmhouse': ()=>showToast('🏡 Home Sweet Farm!'),
+    'Barn':      ()=>{ showToast('📦 Barn: 68% full'); addCoins(50); gainXP(5); },
+    'Silo':      ()=>showToast('🌾 Silo: 270/500 stored'),
+    'Windmill':  ()=>{ showToast('💨 Windmill grinding flour!'); addCoins(80); gainXP(8); },
+    'Cow Pen':   ()=>{ showToast('🐄 Cow gave 3 Milk! +120 coins'); addCoins(120); gainXP(15); spawnCoinBurst(cx,cy); },
+    'Chicken Coop': ()=>{ showToast('🥚 Got 5 Eggs! +75 coins'); addCoins(75); gainXP(10); spawnCoinBurst(cx,cy); },
+    'Apple Tree':()=>{ showToast('🍎 Harvested 8 Apples! +160 coins'); addCoins(160); gainXP(12); spawnCoinBurst(cx,cy); },
+    'Well':      ()=>showToast('💧 Water bucket filled!'),
+    'Roadside Shop': ()=>showToast('🛒 Shop: 8 items listed'),
+  };
+  const fn = responses[name];
+  if(fn) fn();
+
+  // Scale bounce
+  const origScale = obj.scale.x;
+  obj.scale.setScalar(origScale*1.08);
+  setTimeout(()=>obj.scale.setScalar(origScale),200);
+}
+
+// ─── ANIMATION STATE ──────────────────────────────────────────
+let clock = 0;
+const windmills = [];
+buildingGroup.traverse(c=>{
+  if(c.userData && c.userData.bladeGroup) windmills.push(c);
+});
+
+// Cow gentle animations
+const cowGroups = [];
+buildingGroup.traverse(c=>{
+  if(c.userData && c.userData.cows) cowGroups.push(...c.userData.cows);
+});
+
+// Ready field glows
+const glowMeshes = [];
+buildingGroup.traverse(c=>{
+  if(c.userData && c.userData.glow) glowMeshes.push(c.userData.glow);
+});
+
+// ─── RENDER LOOP ──────────────────────────────────────────────
+function animate(t){
+  requestAnimationFrame(animate);
+  const elapsed = t * 0.001;
+  clock = elapsed;
+
+  // Smooth camera
+  const lerpF = 0.1;
+  camState.panX += (camState.targetPanX - camState.panX)*lerpF;
+  camState.panZ += (camState.targetPanZ - camState.panZ)*lerpF;
+  camState.zoom += (camState.targetZoom - camState.zoom)*lerpF;
+
+  // Update orthographic camera
+  const az = camState.zoom;
+  const as = camState.panX;
+  const az2 = camState.panZ;
+  const s = camSize / az;
+  const asp = W()/H();
+  camera.left   = -s*asp + camState.panX;
+  camera.right  =  s*asp + camState.panX;
+  camera.top    =  s      + camState.panZ*0.7;
+  camera.bottom = -s      + camState.panZ*0.7;
+  camera.updateProjectionMatrix();
+
+  // Windmill blades spin
+  windmills.forEach(w=>{
+    if(w.userData.bladeGroup){
+      w.userData.bladeGroup.rotation.z += 0.012;
+    }
+  });
+
+  // Cow gentle head bobbing
+  cowGroups.forEach((cow,i)=>{
+    const phase = elapsed*0.8 + i*1.3;
+    // Bob the head (child at index 1)
+    if(cow.children[1]){
+      cow.children[1].position.z = 0.38 + Math.sin(phase)*0.04;
+      cow.children[1].position.y = 0.28 + Math.sin(phase*1.2)*0.02;
+    }
+    // Tail wag
+    const tail = cow.children[cow.children.length-1];
+    if(tail) tail.rotation.x = -0.4 + Math.sin(phase*2)*0.3;
+  });
+
+  // Glow pulses on ready crops
+  glowMeshes.forEach((gm,i)=>{
+    if(gm.material){
+      gm.material.emissiveIntensity = 0.8 + Math.sin(elapsed*3+i*1.1)*0.7;
+      gm.material.opacity = 0.4 + Math.sin(elapsed*2.5+i)*0.3;
+    }
+    gm.position.y = 1.2 + Math.sin(elapsed*2+i)*0.12;
+    gm.rotation.y += 0.02;
+  });
+
+  // Gentle scene breathing (sun light intensity)
+  sunLight.intensity = 1.05 + Math.sin(elapsed*0.3)*0.08;
+
+  renderer.render(scene, camera);
+}
+animate(0);
+
+// ─── RESIZE ──────────────────────────────────────────────────
+window.addEventListener('resize',()=>{
+  renderer.setSize(W(),H());
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+});
+
+// ─── CLOUDS ──────────────────────────────────────────────────
+function makeClouds(){
+  const layer = document.getElementById('cloud-layer');
+  const clouds = [
+    {w:180,h:55,top:'8%',dur:38,delay:0,puffs:[
+      {w:80,h:80,t:-40,l:20},{w:100,h:65,t:-28,l:55},{w:70,h:60,t:-22,l:105}
+    ]},
+    {w:130,h:40,top:'16%',dur:52,delay:-22,opacity:.75,puffs:[
+      {w:60,h:60,t:-30,l:12},{w:75,h:55,t:-20,l:50},{w:55,h:50,t:-16,l:90}
+    ]},
+    {w:210,h:65,top:'4%',dur:44,delay:-35,puffs:[
+      {w:100,h:95,t:-50,l:25},{w:120,h:80,t:-35,l:75},{w:85,h:70,t:-28,l:130}
+    ]},
+    {w:100,h:32,top:'22%',dur:60,delay:-48,opacity:.6,puffs:[
+      {w:50,h:50,t:-24,l:8},{w:60,h:48,t:-17,l:40}
+    ]},
+  ];
+  clouds.forEach((c,i)=>{
+    const el = document.createElement('div');
+    el.className='cloud';
+    el.style.cssText=`top:${c.top};left:-250px;animation:cloud-drift${i===3?'2':''} ${c.dur}s linear ${c.delay}s infinite;opacity:${c.opacity||0.92};z-index:1;`;
+    const body = document.createElement('div');
+    body.className='cloud-body';
+    body.style.cssText=`width:${c.w}px;height:${c.h}px;position:relative;`;
+    // Base shape
+    const base=document.createElement('div');
+    base.className='cloud-puff';
+    base.style.cssText=`width:${c.w}px;height:${c.h}px;bottom:0;left:0;border-radius:${c.h/2}px;`;
+    body.appendChild(base);
+    c.puffs.forEach(p=>{
+      const puff=document.createElement('div');
+      puff.className='cloud-puff';
+      puff.style.cssText=`width:${p.w}px;height:${p.h}px;top:${p.t}px;left:${p.l}px;`;
+      body.appendChild(puff);
+    });
+    el.appendChild(body);
+    layer.appendChild(el);
+  });
+}
+makeClouds();
+
+// ─── GAME FUNCTIONS ──────────────────────────────────────────
+let coins = G.coins;
+let diamonds = G.diamonds;
+let xp = G.xp;
+let xpMax = G.xpMax;
+let level = G.level;
+
+function fmtNum(n){ return n>=1000?(n/1000).toFixed(1)+'k':n; }
+function updateUI(){
+  document.getElementById('coins-disp').textContent = coins.toLocaleString();
+  document.getElementById('diamonds-disp').textContent = diamonds.toLocaleString();
+  document.getElementById('xp-fill').style.width = (xp/xpMax*100)+'%';
+  document.getElementById('xp-text').textContent = xp.toLocaleString()+' / '+xpMax.toLocaleString();
+  document.getElementById('level-num').textContent = level;
+}
+
+function addCoins(n){
+  coins += n;
+  updateUI();
+}
+function addDiamonds(n){
+  diamonds += n;
+  updateUI();
+}
+function gainXP(n){
+  xp += n;
+  if(xp >= xpMax){ xp=0; level++; xpMax=Math.floor(xpMax*1.3); openLevelUp(); }
+  updateUI();
+}
+
+let toastTimer=null;
+function showToast(msg){
+  const stack=document.getElementById('toast-stack');
+  const t=document.createElement('div');
+  t.className='toast';
+  t.textContent=msg;
+  stack.appendChild(t);
+  setTimeout(()=>{ t.style.transition='opacity 0.3s'; t.style.opacity='0'; setTimeout(()=>t.remove(),350); },2400);
+}
+
+function spawnCoinBurst(cx,cy){
+  for(let i=0;i<10;i++){
+    const el=document.createElement('div');
+    el.className='coin-burst';
+    el.textContent='🪙';
+    const a=Math.random()*Math.PI*2;
+    const r=60+Math.random()*80;
+    el.style.cssText=`left:${cx}px;top:${cy}px;--tx:${Math.cos(a)*r}px;--ty:${Math.sin(a)*r-60}px;--rot:${(Math.random()-0.5)*360}deg;--dur:${0.8+Math.random()*0.5}s;animation-delay:${Math.random()*0.2}s;`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),1400);
+  }
+}
+
+function spawnClickRing(cx,cy){
+  const el=document.createElement('div');
+  el.className='click-ring';
+  el.style.left=cx+'px';
+  el.style.top=cy+'px';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),700);
+}
+
+function harvestAll(){
+  let total=0;
+  G.readyBuildings.forEach(b=>{
+    total+=120;
+    if(b.userData.glow){
+      b.userData.glow.visible=false;
+    }
+    b.userData.ready=false;
+  });
+  G.readyBuildings.clear();
+  if(total===0){ showToast('🌱 No crops ready yet!'); return; }
+  addCoins(total);
+  gainXP(total/4);
+  spawnCoinBurst(W()/2, H()/2);
+  showToast('✅ Harvested everything! +'+total+' coins');
+}
+
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function openLevelUp(){ document.getElementById('lvlup-num').textContent=level+1; openModal('modal-levelup'); }
+function openBuild(){ openModal('modal-build'); }
+function openSettings(){ showToast('⚙️ Settings coming soon!'); }
+
+function claimLevelUp(){
+  closeModal('modal-levelup');
+  addCoins(3000);
+  addDiamonds(5);
+  spawnCoinBurst(W()/2,H()/2);
+  showToast('🎉 Level '+(level)+' unlocked! Welcome!');
+}
+
+function buildItem(name,icon,cost){
+  if(coins<cost){ showToast('⚠️ Not enough coins! Need 🪙'+cost.toLocaleString()); return; }
+  coins-=cost;
+  updateUI();
+  closeModal('modal-build');
+  showToast(icon+' '+name+' placed on your farm!');
+  gainXP(50);
+}
+
+// ─── BOOT SEQUENCE ────────────────────────────────────────────
+setTimeout(()=>{
+  const loading = document.getElementById('loading');
+  loading.style.opacity='0';
+  setTimeout(()=>{ loading.style.display='none'; },800);
+  setTimeout(()=>showToast('🔥 Good morning, Athlete! Ready to conquer today?'),600);
+  setTimeout(()=>showToast('🏃 The track is waiting for you!'),3500);
+  setTimeout(()=>showToast('🏆 A new fitness challenge is available!'),6500);
+  
+  setTimeout(() => { openModal('modal-attack'); }, 1200);
+},2400);
+</script>
+</body>
+</html>
+<!-- POST-INIT ENHANCEMENTS -->
+<script>
+// Auto-timed farm events
+setTimeout(()=>showToast('💪 Workout streak maintained!'), 8000);
+setTimeout(()=>showToast('⏰ Next group session starts in 2 minutes!'), 14000);
+
+console.log('%c🔥 FitNet Simulation loaded successfully!', 'color:#EB0003;font-size:14px;font-weight:bold;');
+console.log('%cControls: Drag to pan · Scroll to zoom · Click buildings to interact', 'color:#F5A829;font-size:11px;');
+</script>
